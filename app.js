@@ -5,6 +5,8 @@
 const STORAGE_KEY = 'mytodo-data';
 const DATA_VERSION = 1;
 const UNDO_TIMEOUT_MS = 6000;
+const LONG_PRESS_MS = 450; // 長押しと判定するまでの時間
+const MOVE_TOLERANCE = 10; // これ以上指が動いたら「タップ」ではなく「移動」とみなす(px)
 
 let idCounter = 0;
 function createId(prefix) {
@@ -64,8 +66,8 @@ function saveData() {
 
 let data = loadData();
 
-// 編集中の項目 { type: 'heading' | 'task', id }
-let editing = null;
+let editing = null; // 編集中のタスクの id
+let addingTo = null; // タスク入力欄を開いている見出しの id
 
 function findHeading(id) {
   return data.headings.find((h) => h.id === id);
@@ -118,6 +120,7 @@ function undo() {
   const restored = normalizeData(JSON.parse(undoState.before));
   if (!restored) return;
   editing = null;
+  addingTo = null;
   data = restored;
   commit();
 }
@@ -127,13 +130,17 @@ document.getElementById('toast-undo').addEventListener('click', undo);
 // ===== 操作 =====
 
 function addHeading(title) {
-  data.headings.push({ id: createId('h'), title, collapsed: false, tasks: [] });
+  const id = createId('h');
+  data.headings.push({ id, title, collapsed: false, tasks: [] });
   commit();
+  return id;
 }
 
 function renameHeading(id, title) {
   const heading = findHeading(id);
-  if (heading) heading.title = title;
+  if (!heading) return;
+  heading.title = title;
+  commit();
 }
 
 function deleteHeading(id) {
@@ -141,6 +148,7 @@ function deleteHeading(id) {
   if (!heading) return;
   const before = snapshot();
   data.headings = data.headings.filter((h) => h.id !== id);
+  if (addingTo === id) addingTo = null;
   commit();
   const extra = heading.tasks.length > 0 ? `とタスク ${heading.tasks.length} 件` : '';
   offerUndo(`見出し「${heading.title}」${extra}を削除しました`, before);
@@ -153,13 +161,6 @@ function toggleCollapse(id) {
   commit();
 }
 
-function addTask(headingId, text) {
-  const heading = findHeading(headingId);
-  if (!heading) return;
-  heading.tasks.push({ id: createId('t'), text, done: false });
-  commit();
-}
-
 function toggleTask(taskId) {
   const found = findTask(taskId);
   if (!found) return;
@@ -167,26 +168,22 @@ function toggleTask(taskId) {
   commit();
 }
 
-function editTaskText(taskId, text) {
-  const found = findTask(taskId);
-  if (found) found.task.text = text;
-}
-
 function deleteTask(taskId) {
   const found = findTask(taskId);
   if (!found) return;
   const before = snapshot();
   found.heading.tasks = found.heading.tasks.filter((t) => t.id !== taskId);
+  if (editing === taskId) editing = null;
   commit();
   offerUndo(`タスク「${found.task.text}」を削除しました`, before);
 }
 
-// ===== 編集モード =====
+// ===== タスクの編集(文字をタップ) =====
 
-function startEdit(type, id) {
-  editing = { type, id };
+function startEdit(taskId) {
+  editing = taskId;
   render();
-  const input = document.querySelector('.edit-input');
+  const input = headingsEl.querySelector('.edit-input');
   if (input) {
     input.focus();
     input.select();
@@ -195,20 +192,50 @@ function startEdit(type, id) {
 
 function finishEdit(save) {
   if (!editing) return;
-  const input = document.querySelector('.edit-input');
+  const input = headingsEl.querySelector('.edit-input');
   const value = input ? input.value.trim() : '';
-  if (save && value) {
-    if (editing.type === 'heading') renameHeading(editing.id, value);
-    else editTaskText(editing.id, value);
-  }
+  const found = findTask(editing);
+  if (save && value && found) found.task.text = value;
   editing = null;
   commit();
+}
+
+// ===== タスクの追加(「＋ タスクを追加」をタップ) =====
+
+function openAddTask(headingId) {
+  addingTo = headingId;
+  render();
+  const input = headingsEl.querySelector('.task-form input');
+  if (input) {
+    input.focus();
+    input.scrollIntoView({ block: 'nearest' });
+  }
+}
+
+// 入力欄を閉じる。save が true なら入力途中の文字もタスクとして追加する
+function closeAddTask(save) {
+  if (!addingTo) return;
+  const input = headingsEl.querySelector('.task-form input');
+  const text = input ? input.value.trim() : '';
+  const heading = findHeading(addingTo);
+  addingTo = null;
+  if (save && text && heading) {
+    heading.tasks.push({ id: createId('t'), text, done: false });
+  }
+  commit();
+}
+
+// 開いている入力欄・編集欄を確定して閉じる
+function closeOpenInputs() {
+  if (editing) finishEdit(true);
+  if (addingTo) closeAddTask(true);
 }
 
 // ===== 描画 =====
 
 const headingsEl = document.getElementById('headings');
 const emptyMessageEl = document.getElementById('empty-message');
+let rendering = false;
 
 function el(tag, props = {}, children = []) {
   const node = document.createElement(tag);
@@ -224,67 +251,50 @@ function el(tag, props = {}, children = []) {
   return node;
 }
 
-function isEditing(type, id) {
-  return editing && editing.type === type && editing.id === id;
-}
-
-function editInput(value) {
-  return el('input', { type: 'text', className: 'edit-input', value, maxLength: 500, enterkeyhint: 'done' });
-}
-
-function dragHandle(type, id) {
-  return el('span', {
-    className: 'drag-handle',
-    textContent: '⠿',
-    title: 'ドラッグで並び替え',
-    dataset: { drag: type, id },
-    'aria-hidden': 'true',
-  });
-}
-
 function renderTask(task) {
-  const text = isEditing('task', task.id)
-    ? editInput(task.text)
-    : el('span', { className: 'task-text', textContent: task.text, title: 'ダブルクリックで編集' });
+  const content = editing === task.id
+    ? el('input', { type: 'text', className: 'edit-input', value: task.text, maxLength: 500, enterkeyhint: 'done' })
+    : el('span', { className: 'task-text', textContent: task.text, dataset: { action: 'edit-task' } });
+
+  const row = el('div', { className: 'task-row' }, [
+    el('input', { type: 'checkbox', checked: task.done, dataset: { action: 'toggle-task' }, 'aria-label': '完了' }),
+    content,
+    // マウス操作の端末だけ、カーソルを合わせたときに表示する
+    el('button', { type: 'button', className: 'task-delete', textContent: '×', title: '削除', 'aria-label': '削除', dataset: { action: 'delete-task' } }),
+  ]);
 
   return el('li', { className: 'task' + (task.done ? ' done' : ''), dataset: { taskId: task.id } }, [
-    dragHandle('task', task.id),
-    el('input', { type: 'checkbox', checked: task.done, dataset: { action: 'toggle-task' }, 'aria-label': '完了' }),
-    text,
-    el('button', { className: 'icon-btn', textContent: '編集', dataset: { action: 'edit-task' } }),
-    el('button', { className: 'icon-btn danger', textContent: '削除', dataset: { action: 'delete-task' } }),
+    el('div', { className: 'swipe-bg', 'aria-hidden': 'true' }, [el('span', { textContent: '削除' })]),
+    row,
   ]);
 }
 
 function renderHeading(heading) {
   const doneCount = heading.tasks.filter((t) => t.done).length;
 
-  const title = isEditing('heading', heading.id)
-    ? editInput(heading.title)
-    : el('span', { className: 'heading-title', textContent: heading.title, title: 'ダブルクリックで編集' });
-
-  const bar = el('div', { className: 'heading-bar' }, [
-    dragHandle('heading', heading.id),
-    el('button', {
-      className: 'toggle',
-      textContent: '▼',
-      dataset: { action: 'toggle-collapse' },
-      'aria-label': heading.collapsed ? '展開' : '折りたたむ',
-    }),
-    title,
+  const bar = el('div', {
+    className: 'heading-bar',
+    role: 'button',
+    tabIndex: 0,
+    'aria-expanded': String(!heading.collapsed),
+    dataset: { action: 'toggle-collapse' },
+  }, [
+    el('span', { className: 'toggle-icon', textContent: '▼', 'aria-hidden': 'true' }),
+    el('span', { className: 'heading-title', textContent: heading.title }),
     el('span', { className: 'count', textContent: `${doneCount} / ${heading.tasks.length}` }),
-    el('button', { className: 'icon-btn', textContent: '編集', dataset: { action: 'edit-heading' } }),
-    el('button', { className: 'icon-btn danger', textContent: '削除', dataset: { action: 'delete-heading' } }),
+    el('button', { type: 'button', className: 'more-btn', textContent: '⋯', title: 'メニュー', 'aria-label': '見出しのメニュー', dataset: { action: 'heading-menu' } }),
   ]);
 
   const list = el('ul', { className: 'tasks' }, heading.tasks.map(renderTask));
 
-  const form = el('form', { className: 'add-form task-form' }, [
-    el('input', { type: 'text', placeholder: 'タスクを追加', autocomplete: 'off', enterkeyhint: 'done', maxLength: 500 }),
-    el('button', { type: 'submit', textContent: '追加' }),
-  ]);
+  const add = addingTo === heading.id
+    ? el('form', { className: 'add-form task-form' }, [
+      el('input', { type: 'text', placeholder: 'タスクを入力', autocomplete: 'off', enterkeyhint: 'done', maxLength: 500 }),
+      el('button', { type: 'submit', textContent: '追加' }),
+    ])
+    : el('button', { type: 'button', className: 'add-task-btn', textContent: '＋ タスクを追加', dataset: { action: 'add-task-open' } });
 
-  const body = el('div', { className: 'heading-body' }, [list, form]);
+  const body = el('div', { className: 'heading-body' }, [list, add]);
 
   return el('section', {
     className: 'heading' + (heading.collapsed ? ' collapsed' : ''),
@@ -295,20 +305,18 @@ function renderHeading(heading) {
 function render() {
   // 再描画でタスク入力欄のフォーカスと入力中の文字が消えないよう保持する
   const active = document.activeElement;
-  let restoreHeadingId = null;
-  let restoreValue = '';
+  let restoreValue = null;
   if (active && active.closest && active.closest('.task-form')) {
-    restoreHeadingId = active.closest('.heading').dataset.headingId;
     restoreValue = active.value;
   }
 
+  rendering = true;
   headingsEl.replaceChildren(...data.headings.map(renderHeading));
+  rendering = false;
   emptyMessageEl.hidden = data.headings.length > 0;
 
-  if (restoreHeadingId) {
-    const input = headingsEl.querySelector(
-      `.heading[data-heading-id="${restoreHeadingId}"] .task-form input`
-    );
+  if (restoreValue !== null) {
+    const input = headingsEl.querySelector('.task-form input');
     if (input) {
       input.value = restoreValue;
       input.focus();
@@ -316,12 +324,295 @@ function render() {
   }
 }
 
-// ===== 並び替え(ドラッグ&ドロップ) =====
-// つまみ(⠿)を押したまま動かすと並び替えられる。マウスと指の両方に対応。
+// ===== シート・ダイアログ =====
+
+const overlayEl = document.getElementById('overlay');
+
+function openOverlay(node, variant) {
+  overlayEl.replaceChildren(node);
+  overlayEl.className = `overlay ${variant}`;
+  overlayEl.hidden = false;
+}
+
+function closeOverlay() {
+  if (overlayEl.hidden) return;
+  overlayEl.hidden = true;
+  overlayEl.replaceChildren();
+}
+
+overlayEl.addEventListener('click', (e) => {
+  if (e.target === overlayEl) closeOverlay();
+});
+
+// 画面下から出るメニュー
+function showActions(title, actions) {
+  const sheet = el('div', { className: 'sheet', role: 'dialog', 'aria-modal': 'true', 'aria-label': title }, [
+    el('div', { className: 'sheet-title', textContent: title }),
+    ...actions.map((a) => el('button', {
+      type: 'button',
+      className: 'sheet-btn' + (a.danger ? ' danger' : ''),
+      textContent: a.label,
+      onclick: () => {
+        closeOverlay();
+        a.run();
+      },
+    })),
+    el('button', { type: 'button', className: 'sheet-btn cancel', textContent: 'キャンセル', onclick: closeOverlay }),
+  ]);
+  openOverlay(sheet, 'is-sheet');
+}
+
+// 文字を入力するダイアログ
+function showPrompt({ title, value = '', placeholder = '', okLabel, onOk }) {
+  const input = el('input', { type: 'text', value, placeholder, maxLength: 100, autocomplete: 'off', enterkeyhint: 'done' });
+  const form = el('form', { className: 'dialog', role: 'dialog', 'aria-modal': 'true', 'aria-label': title }, [
+    el('div', { className: 'dialog-title', textContent: title }),
+    input,
+    el('div', { className: 'dialog-buttons' }, [
+      el('button', { type: 'button', className: 'btn-secondary', textContent: 'キャンセル', onclick: closeOverlay }),
+      el('button', { type: 'submit', className: 'btn-primary', textContent: okLabel }),
+    ]),
+  ]);
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const v = input.value.trim();
+    if (!v) {
+      input.focus();
+      return;
+    }
+    closeOverlay();
+    onOk(v);
+  });
+  openOverlay(form, 'is-dialog');
+  input.focus();
+  input.select();
+}
+
+function openTaskMenu(taskId) {
+  const found = findTask(taskId);
+  if (!found) return;
+  showActions(found.task.text, [
+    { label: '編集', run: () => startEdit(taskId) },
+    { label: '削除', danger: true, run: () => deleteTask(taskId) },
+  ]);
+}
+
+function openHeadingMenu(headingId) {
+  const heading = findHeading(headingId);
+  if (!heading) return;
+  showActions(heading.title, [
+    {
+      label: '名前を変更',
+      run: () => showPrompt({
+        title: '見出しの名前を変更',
+        value: heading.title,
+        okLabel: '変更',
+        onOk: (title) => renameHeading(headingId, title),
+      }),
+    },
+    { label: '削除', danger: true, run: () => deleteHeading(headingId) },
+  ]);
+}
+
+// 右下の「＋」ボタン: 見出しを追加し、そのままタスクを入力できる状態にする
+document.getElementById('fab').addEventListener('click', () => {
+  closeOpenInputs();
+  showPrompt({
+    title: '新しい見出し',
+    placeholder: '見出しの名前',
+    okLabel: '追加',
+    onOk: (title) => openAddTask(addHeading(title)),
+  });
+});
+
+// ===== タッチ操作(タップ・スワイプ・長押し) =====
+//   タスク: 左へスワイプ → 削除 / 長押しして動かす → 並び替え / 長押しして離す → メニュー
+//   見出し: 長押しして動かす → 並び替え / 長押しして離す → メニュー
+//   マウスでは、押したまま動かすと並び替え
+
+let gesture = null;
+let suppressClickUntil = 0;
+let lastPointerType = 'mouse';
+
+headingsEl.addEventListener('pointerdown', (e) => {
+  lastPointerType = e.pointerType;
+  if (gesture || drag) return;
+  if (e.pointerType === 'mouse' && e.button !== 0) return;
+  if (e.target.closest('input, button, form')) return;
+  // 入力中はタップで入力を確定させるだけにする
+  if (editing || addingTo) return;
+
+  const task = e.target.closest('.task');
+  const bar = e.target.closest('.heading-bar');
+  if (!task && !bar) return;
+  const heading = (task || bar).closest('.heading');
+
+  gesture = {
+    type: task ? 'task' : 'heading',
+    id: task ? task.dataset.taskId : heading.dataset.headingId,
+    el: task || heading,
+    pointerId: e.pointerId,
+    pointerType: e.pointerType,
+    startX: e.clientX,
+    startY: e.clientY,
+    mode: 'pending',
+    moved: false,
+    timer: 0,
+  };
+  if (e.pointerType !== 'mouse') {
+    gesture.timer = setTimeout(onLongPress, LONG_PRESS_MS);
+  }
+});
+
+function capturePointer() {
+  try {
+    gesture.el.setPointerCapture(gesture.pointerId);
+  } catch (_) {
+    // 取得できなくても window で受け取るので続行する
+  }
+}
+
+function onLongPress() {
+  if (!gesture || gesture.mode !== 'pending') return;
+  if (navigator.vibrate) navigator.vibrate(15);
+  beginDrag(gesture.startX, gesture.startY);
+}
+
+function beginDrag(x, y) {
+  gesture.mode = 'drag';
+  gesture.dragStartX = x;
+  gesture.dragStartY = y;
+  capturePointer();
+  startDrag(gesture.el, gesture.type, x, y);
+}
+
+function beginSwipe() {
+  gesture.mode = 'swipe';
+  gesture.row = gesture.el.querySelector('.task-row');
+  gesture.row.style.transition = 'none';
+  gesture.el.classList.add('swiping');
+  capturePointer();
+}
+
+function swipeThreshold(g) {
+  return Math.min(120, g.el.offsetWidth * 0.35);
+}
+
+function updateSwipe(dx) {
+  const x = Math.min(0, dx);
+  gesture.swipeX = x;
+  gesture.row.style.transform = `translateX(${x}px)`;
+  gesture.el.classList.toggle('swipe-armed', -x >= swipeThreshold(gesture));
+}
+
+function finishSwipe(g, cancelled) {
+  const { row, el: item, id } = g;
+  const armed = !cancelled && -(g.swipeX || 0) >= swipeThreshold(g);
+  row.style.transition = 'transform 0.18s ease-out';
+  if (armed) {
+    row.style.transform = 'translateX(-100%)';
+    setTimeout(() => deleteTask(id), 180);
+  } else {
+    row.style.transform = 'translateX(0)';
+    setTimeout(() => item.classList.remove('swiping', 'swipe-armed'), 180);
+  }
+}
+
+window.addEventListener('pointermove', (e) => {
+  if (!gesture || e.pointerId !== gesture.pointerId) return;
+  const dx = e.clientX - gesture.startX;
+  const dy = e.clientY - gesture.startY;
+
+  if (gesture.mode === 'pending') {
+    if (gesture.pointerType === 'mouse') {
+      if (Math.hypot(dx, dy) > 5) beginDrag(e.clientX, e.clientY);
+      return;
+    }
+    if (Math.abs(dx) > MOVE_TOLERANCE || Math.abs(dy) > MOVE_TOLERANCE) {
+      clearTimeout(gesture.timer);
+      if (gesture.type === 'task' && Math.abs(dx) > Math.abs(dy)) {
+        beginSwipe();
+      } else {
+        gesture.mode = 'scroll'; // 通常のスクロールとして扱う
+      }
+    }
+  }
+
+  if (gesture.mode === 'swipe') {
+    updateSwipe(dx);
+  } else if (gesture.mode === 'drag') {
+    if (Math.hypot(e.clientX - gesture.dragStartX, e.clientY - gesture.dragStartY) > MOVE_TOLERANCE) {
+      gesture.moved = true;
+    }
+    moveDrag(e.clientX, e.clientY);
+  }
+});
+
+function endGesture(cancelled) {
+  const g = gesture;
+  clearTimeout(g.timer);
+  gesture = null;
+
+  if (g.mode === 'swipe') {
+    finishSwipe(g, cancelled);
+    suppressClickUntil = Date.now() + 400;
+  } else if (g.mode === 'drag') {
+    suppressClickUntil = Date.now() + 400;
+    if (!cancelled && !g.moved && g.pointerType !== 'mouse') {
+      // 長押しして動かさずに離した → メニューを開く
+      endDrag(true);
+      if (g.type === 'task') openTaskMenu(g.id);
+      else openHeadingMenu(g.id);
+    } else {
+      endDrag(cancelled);
+    }
+  }
+}
+
+window.addEventListener('pointerup', (e) => {
+  if (gesture && e.pointerId === gesture.pointerId) endGesture(false);
+});
+
+window.addEventListener('pointercancel', (e) => {
+  if (gesture && e.pointerId === gesture.pointerId) endGesture(true);
+});
+
+// スワイプ・並び替え中は画面がスクロールしないようにする
+document.addEventListener('touchmove', (e) => {
+  if (gesture && (gesture.mode === 'drag' || gesture.mode === 'swipe')) e.preventDefault();
+}, { passive: false });
+
+// スワイプ・長押しの直後に「タップ」として扱われないようにする
+// (新しく画面に触れたら、それは本当のタップなので抑止を解除する)
+document.addEventListener('pointerdown', () => {
+  suppressClickUntil = 0;
+}, true);
+
+document.addEventListener('click', (e) => {
+  if (Date.now() < suppressClickUntil) {
+    e.stopPropagation();
+    e.preventDefault();
+  }
+}, true);
+
+// 右クリック(PC)ではメニューを開く。スマホの長押しでブラウザのメニューが出るのを防ぐ
+headingsEl.addEventListener('contextmenu', (e) => {
+  if (e.target.closest('input')) return;
+  const task = e.target.closest('.task');
+  const bar = e.target.closest('.heading-bar');
+  if (!task && !bar) return;
+  e.preventDefault();
+  if (lastPointerType !== 'mouse') return;
+  closeOpenInputs();
+  if (task) openTaskMenu(task.dataset.taskId);
+  else openHeadingMenu(bar.closest('.heading').dataset.headingId);
+});
+
+// ===== 並び替え =====
 
 let drag = null;
 
-function startDrag(e, item, type, handle) {
+function startDrag(item, type, x, y) {
   const rect = item.getBoundingClientRect();
   const ghost = item.cloneNode(true);
   ghost.classList.add('drag-ghost');
@@ -333,22 +624,15 @@ function startDrag(e, item, type, handle) {
   item.classList.add('drag-placeholder');
   document.body.classList.add('is-dragging');
 
-  drag = {
-    type,
-    item,
-    ghost,
-    pointerId: e.pointerId,
-    offsetY: e.clientY - rect.top,
-    x: e.clientX,
-    y: e.clientY,
-    raf: 0,
-  };
-  try {
-    handle.setPointerCapture(e.pointerId);
-  } catch (_) {
-    // 取得できなくても window で受け取るので続行する
-  }
+  drag = { type, item, ghost, offsetY: y - rect.top, x, y, raf: 0 };
   drag.raf = requestAnimationFrame(autoScroll);
+}
+
+function moveDrag(x, y) {
+  drag.x = x;
+  drag.y = y;
+  drag.ghost.style.top = `${y - drag.offsetY}px`;
+  updatePlaceholder();
 }
 
 // 指の位置に合わせて、移動先(半透明の元の項目)を入れ替える
@@ -380,7 +664,7 @@ function updatePlaceholder() {
     return;
   }
 
-  // タスクの無い所(見出しの帯・空のリスト・入力欄)に来たら、その見出しへ移す
+  // タスクの無い所(見出しの帯・空のリスト・追加ボタン)に来たら、その見出しへ移す
   const h = target.closest('.heading');
   if (!h) return;
   const list = h.querySelector('.tasks');
@@ -455,39 +739,6 @@ function endDrag(cancelled) {
   }
 }
 
-headingsEl.addEventListener('pointerdown', (e) => {
-  const handle = e.target.closest('.drag-handle');
-  if (!handle || e.button !== 0 || drag) return;
-  e.preventDefault();
-
-  const type = handle.dataset.drag;
-  const id = handle.dataset.id;
-  // 編集中なら先に確定する(再描画されるので要素を取り直す)
-  if (editing) finishEdit(true);
-
-  const item = type === 'task'
-    ? headingsEl.querySelector(`.task[data-task-id="${id}"]`)
-    : headingsEl.querySelector(`.heading[data-heading-id="${id}"]`);
-  if (!item) return;
-  startDrag(e, item, type, item.querySelector('.drag-handle'));
-});
-
-window.addEventListener('pointermove', (e) => {
-  if (!drag || e.pointerId !== drag.pointerId) return;
-  drag.x = e.clientX;
-  drag.y = e.clientY;
-  drag.ghost.style.top = `${drag.y - drag.offsetY}px`;
-  updatePlaceholder();
-});
-
-window.addEventListener('pointerup', (e) => {
-  if (drag && e.pointerId === drag.pointerId) endDrag(false);
-});
-
-window.addEventListener('pointercancel', (e) => {
-  if (drag && e.pointerId === drag.pointerId) endDrag(true);
-});
-
 // ===== バックアップ =====
 
 function backupFileName() {
@@ -552,12 +803,13 @@ importInput.addEventListener('change', async () => {
 
   const before = snapshot();
   editing = null;
+  addingTo = null;
   data = restored;
   commit();
   offerUndo('バックアップから復元しました', before);
 });
 
-// ===== メニュー =====
+// ===== ヘッダーのメニュー =====
 
 const menuButton = document.getElementById('menu-button');
 const menuEl = document.getElementById('menu');
@@ -585,88 +837,91 @@ document.addEventListener('click', (e) => {
 });
 
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape' && !menuEl.hidden) setMenuOpen(false);
+  if (e.key !== 'Escape') return;
+  if (!menuEl.hidden) setMenuOpen(false);
+  closeOverlay();
 });
 
-// ===== イベント =====
+// ===== タップ・クリック =====
 
-document.getElementById('heading-form').addEventListener('submit', (e) => {
-  e.preventDefault();
-  const input = document.getElementById('heading-input');
-  const title = input.value.trim();
-  if (!title) return;
-  addHeading(title);
-  input.value = '';
-  input.focus();
+// 入力中に別の場所を押したとき、フォーカス移動による再描画でクリックが失われないようにする
+headingsEl.addEventListener('mousedown', (e) => {
+  if (!editing && !addingTo) return;
+  if (e.target.closest('[data-action], .task-form button')) e.preventDefault();
 });
 
-// タスク追加フォーム
+headingsEl.addEventListener('click', (e) => {
+  const target = e.target.closest('[data-action]');
+  if (!target) return;
+  const action = target.dataset.action;
+  const headingId = target.closest('.heading')?.dataset.headingId;
+  const taskId = target.closest('.task')?.dataset.taskId;
+
+  closeOpenInputs();
+
+  switch (action) {
+    case 'toggle-collapse': toggleCollapse(headingId); break;
+    case 'heading-menu': openHeadingMenu(headingId); break;
+    case 'add-task-open': openAddTask(headingId); break;
+    case 'toggle-task': toggleTask(taskId); break;
+    case 'edit-task': startEdit(taskId); break;
+    case 'delete-task': deleteTask(taskId); break;
+  }
+});
+
+// キーボードで見出しを開閉できるようにする
+headingsEl.addEventListener('keydown', (e) => {
+  if (e.target.classList.contains('heading-bar') && (e.key === 'Enter' || e.key === ' ')) {
+    e.preventDefault();
+    e.target.click();
+  }
+});
+
+// タスク追加フォーム(続けて入力できるよう、欄は開いたままにする)
 headingsEl.addEventListener('submit', (e) => {
   if (!e.target.classList.contains('task-form')) return;
   e.preventDefault();
   const input = e.target.querySelector('input');
   const text = input.value.trim();
-  if (!text) return;
-  const headingId = e.target.closest('.heading').dataset.headingId;
+  const heading = findHeading(addingTo);
+  if (!text || !heading) return;
   input.value = '';
-  addTask(headingId, text);
-});
-
-// 編集中に別のボタンを押したとき、フォーカス移動による再描画でクリックが失われないようにする
-headingsEl.addEventListener('mousedown', (e) => {
-  if (editing && e.target.closest('[data-action]')) e.preventDefault();
-});
-
-// ボタン・チェックボックス
-headingsEl.addEventListener('click', (e) => {
-  const target = e.target.closest('[data-action]');
-  if (!target) return;
-  const headingId = target.closest('.heading')?.dataset.headingId;
-  const taskId = target.closest('.task')?.dataset.taskId;
-
-  if (editing) finishEdit(true);
-
-  switch (target.dataset.action) {
-    case 'toggle-collapse': toggleCollapse(headingId); break;
-    case 'edit-heading': startEdit('heading', headingId); break;
-    case 'delete-heading': deleteHeading(headingId); break;
-    case 'toggle-task': toggleTask(taskId); break;
-    case 'edit-task': startEdit('task', taskId); break;
-    case 'delete-task': deleteTask(taskId); break;
-  }
-});
-
-// ダブルクリックで編集
-headingsEl.addEventListener('dblclick', (e) => {
-  if (e.target.classList.contains('heading-title')) {
-    startEdit('heading', e.target.closest('.heading').dataset.headingId);
-  } else if (e.target.classList.contains('task-text')) {
-    startEdit('task', e.target.closest('.task').dataset.taskId);
-  }
+  heading.tasks.push({ id: createId('t'), text, done: false });
+  commit();
 });
 
 // 編集欄: Enter で確定、Esc で取り消し(日本語変換中の Enter は無視)
 headingsEl.addEventListener('keydown', (e) => {
-  if (!e.target.classList.contains('edit-input')) return;
   if (e.isComposing || e.keyCode === 229) return;
-  if (e.key === 'Enter') {
-    e.preventDefault();
-    finishEdit(true);
-  } else if (e.key === 'Escape') {
-    finishEdit(false);
+  if (e.target.classList.contains('edit-input')) {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      finishEdit(true);
+    } else if (e.key === 'Escape') {
+      e.stopPropagation();
+      finishEdit(false);
+    }
+  } else if (e.target.closest('.task-form') && e.key === 'Escape') {
+    e.stopPropagation();
+    closeAddTask(false);
   }
 });
 
-// 編集欄からフォーカスが外れたら確定
+// 入力欄からフォーカスが外れたら確定する
 headingsEl.addEventListener('focusout', (e) => {
+  if (rendering) return;
   if (e.target.classList.contains('edit-input') && editing) {
     finishEdit(true);
+  } else if (e.target.closest('.task-form') && addingTo) {
+    const form = e.target.closest('.task-form');
+    if (e.relatedTarget && form.contains(e.relatedTarget)) return;
+    closeAddTask(true);
   }
 });
 
 // 別のタブで変更された場合も反映する
 window.addEventListener('storage', (e) => {
-  if (e.key === STORAGE_KEY && !drag) {
+  if (e.key === STORAGE_KEY && !drag && !gesture) {
     data = loadData();
     render();
   }

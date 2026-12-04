@@ -2,6 +2,15 @@
   box-sizing: border-box;
 }
 
+[hidden] {
+  display: none !important;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+}
+
 body {
   margin: 0;
   font-family: "Segoe UI", "Hiragino Sans", "Yu Gothic UI", "Meiryo", sans-serif;
@@ -10,10 +19,26 @@ body {
   line-height: 1.5;
 }
 
-html {
-  -webkit-text-size-adjust: 100%;
-  -webkit-tap-highlight-color: transparent;
+button {
+  font: inherit;
+  cursor: pointer;
+  border-radius: 6px;
 }
+
+input[type="text"] {
+  padding: 8px 10px;
+  font-size: 1rem;
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+  background: #fff;
+}
+
+input[type="text"]:focus {
+  outline: 2px solid #93c5fd;
+  border-color: #2563eb;
+}
+
+/* ===== ヘッダー ===== */
 
 .app-header {
   position: sticky;
@@ -21,14 +46,10 @@ html {
   z-index: 10;
   background: #2563eb;
   color: #fff;
-  padding: 14px 20px;
-  padding-top: calc(14px + env(safe-area-inset-top));
+  padding: 12px 20px;
+  padding-top: calc(12px + env(safe-area-inset-top));
   padding-left: calc(20px + env(safe-area-inset-left));
   padding-right: calc(20px + env(safe-area-inset-right));
-}
-
-[hidden] {
-  display: none !important;
 }
 
 .header-inner {
@@ -44,7 +65,6 @@ html {
   font-size: 1.3rem;
 }
 
-/* メニュー */
 .menu {
   position: relative;
 }
@@ -94,94 +114,65 @@ html {
   background: #f3f4f6;
 }
 
+/* ===== 本体 ===== */
+
 .container {
   max-width: 720px;
   margin: 0 auto;
-  padding: 20px 16px 60px;
+  padding: 16px 16px;
   padding-left: calc(16px + env(safe-area-inset-left));
   padding-right: calc(16px + env(safe-area-inset-right));
-  padding-bottom: calc(60px + env(safe-area-inset-bottom));
+  /* 右下の「＋」ボタンと重ならないよう余白をとる */
+  padding-bottom: calc(110px + env(safe-area-inset-bottom));
 }
 
-/* 入力フォーム */
-.add-form {
-  display: flex;
-  gap: 8px;
+.empty {
+  text-align: center;
+  color: #6b7280;
+  margin-top: 60px;
 }
 
-.add-form input {
-  flex: 1;
-  min-width: 0;
-}
+/* ===== 見出し ===== */
 
-input[type="text"] {
-  padding: 8px 10px;
-  font-size: 1rem;
-  border: 1px solid #d1d5db;
-  border-radius: 6px;
-  background: #fff;
-}
-
-input[type="text"]:focus {
-  outline: 2px solid #93c5fd;
-  border-color: #2563eb;
-}
-
-button {
-  font: inherit;
-  cursor: pointer;
-  border-radius: 6px;
-}
-
-.add-form button {
-  padding: 8px 14px;
-  border: none;
-  background: #2563eb;
-  color: #fff;
-  white-space: nowrap;
-}
-
-.add-form button:hover {
-  background: #1d4ed8;
-}
-
-#heading-form {
-  margin-bottom: 20px;
-}
-
-/* 見出しカード */
 .heading {
   background: #fff;
-  border-radius: 10px;
+  border-radius: 12px;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
-  margin-bottom: 16px;
+  margin-bottom: 14px;
   overflow: hidden;
 }
 
 .heading-bar {
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 10px 12px;
+  gap: 8px;
+  min-height: 48px;
+  padding: 6px 8px 6px 12px;
   background: #eef2ff;
   border-bottom: 1px solid #e0e7ff;
+  cursor: pointer;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.heading-bar:focus-visible {
+  outline: 2px solid #93c5fd;
+  outline-offset: -2px;
 }
 
 .heading.collapsed .heading-bar {
   border-bottom: none;
 }
 
-.toggle {
-  border: none;
-  background: none;
-  width: 28px;
-  height: 28px;
-  font-size: 0.9rem;
-  color: #4b5563;
+.toggle-icon {
+  font-size: 0.75rem;
+  color: #6b7280;
   transition: transform 0.15s;
 }
 
-.heading.collapsed .toggle {
+.heading.collapsed .toggle-icon {
   transform: rotate(-90deg);
 }
 
@@ -198,39 +189,100 @@ button {
   white-space: nowrap;
 }
 
+/* PC 用の見出しメニューボタン(タッチ端末では長押しで開くので非表示) */
+.more-btn {
+  border: none;
+  background: none;
+  color: #6b7280;
+  font-weight: 700;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+}
+
+.more-btn:hover {
+  background: #e0e7ff;
+}
+
 .heading-body {
-  padding: 8px 12px 12px;
+  padding: 2px 0 4px;
 }
 
 .heading.collapsed .heading-body {
   display: none;
 }
 
-/* タスク */
+/* ===== タスク ===== */
+
 .tasks {
   list-style: none;
-  margin: 0 0 8px;
+  margin: 0;
   padding: 0;
 }
 
+.tasks:empty::before {
+  content: "タスクはまだありません";
+  display: block;
+  color: #9ca3af;
+  font-size: 0.9rem;
+  padding: 10px 16px 4px;
+}
+
 .task {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 4px;
+  position: relative;
+  overflow: hidden;
   border-bottom: 1px solid #f3f4f6;
 }
 
-.task input[type="checkbox"] {
-  width: 18px;
-  height: 18px;
+/* スワイプしたときに後ろから見える「削除」 */
+.swipe-bg {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding-right: 22px;
+  background: #fca5a5;
+  color: #fff;
+  font-weight: 600;
+  transition: background 0.12s;
+}
+
+.task.swipe-armed .swipe-bg {
+  background: #dc2626;
+}
+
+.task:not(.swiping) .swipe-bg {
+  visibility: hidden;
+}
+
+.task-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 46px;
+  padding: 4px 8px 4px 14px;
+  background: #fff;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.task-row input[type="checkbox"] {
+  width: 20px;
+  height: 20px;
   flex-shrink: 0;
+  margin: 0;
   cursor: pointer;
 }
 
 .task-text {
   flex: 1;
+  padding: 6px 0;
   word-break: break-word;
+  cursor: text;
 }
 
 .task.done .task-text {
@@ -243,68 +295,94 @@ button {
   min-width: 0;
 }
 
-/* アイコンボタン(編集・削除) */
-.icon-btn {
-  border: 1px solid transparent;
+/* PC 用の削除ボタン(カーソルを合わせたときだけ表示) */
+.task-delete {
+  border: none;
   background: none;
-  color: #6b7280;
-  padding: 2px 8px;
-  font-size: 0.85rem;
+  color: #9ca3af;
+  font-size: 1.2rem;
+  line-height: 1;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  opacity: 0;
+}
+
+.task-row:hover .task-delete,
+.task-delete:focus-visible {
+  opacity: 1;
+}
+
+.task-delete:hover {
+  color: #dc2626;
+  background: #fef2f2;
+}
+
+/* ===== タスクの追加 ===== */
+
+.add-task-btn {
+  display: block;
+  width: 100%;
+  border: none;
+  border-radius: 0;
+  background: none;
+  color: #2563eb;
+  text-align: left;
+  min-height: 44px;
+  padding: 8px 14px;
+  font-size: 0.95rem;
+}
+
+.add-task-btn:hover {
+  background: #f8fafc;
+}
+
+.add-form {
+  display: flex;
+  gap: 8px;
+  padding: 8px 10px;
+}
+
+.add-form input {
+  flex: 1;
+  min-width: 0;
+}
+
+.add-form button {
+  padding: 8px 14px;
+  border: none;
+  background: #2563eb;
+  color: #fff;
   white-space: nowrap;
 }
 
-.icon-btn:hover {
-  background: #f3f4f6;
-  border-color: #e5e7eb;
+/* ===== 右下の「＋」ボタン ===== */
+
+.fab {
+  position: fixed;
+  right: calc(20px + env(safe-area-inset-right));
+  bottom: calc(20px + env(safe-area-inset-bottom));
+  z-index: 35;
+  width: 58px;
+  height: 58px;
+  border: none;
+  border-radius: 50%;
+  background: #2563eb;
+  color: #fff;
+  font-size: 1.9rem;
+  line-height: 1;
+  box-shadow: 0 6px 16px rgba(37, 99, 235, 0.4);
 }
 
-.icon-btn.danger:hover {
-  color: #dc2626;
-  background: #fef2f2;
-  border-color: #fecaca;
+.fab:hover {
+  background: #1d4ed8;
 }
 
-.task-form button {
-  background: #6b7280;
+.fab:active {
+  transform: scale(0.95);
 }
 
-.task-form button:hover {
-  background: #4b5563;
-}
-
-.empty {
-  text-align: center;
-  color: #6b7280;
-  margin-top: 40px;
-}
-
-.tasks:empty::before {
-  content: "タスクはまだありません";
-  display: block;
-  color: #9ca3af;
-  font-size: 0.9rem;
-  padding: 6px 4px;
-}
-
-/* 並び替えのつまみ */
-.drag-handle {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  width: 22px;
-  align-self: stretch;
-  color: #9ca3af;
-  font-size: 1.1rem;
-  cursor: grab;
-  touch-action: none;
-  user-select: none;
-  -webkit-user-select: none;
-}
-
-.drag-handle:hover {
-  color: #4b5563;
-}
+/* ===== 並び替え ===== */
 
 .drag-placeholder {
   opacity: 0.3;
@@ -316,10 +394,14 @@ button {
   margin: 0;
   pointer-events: none;
   list-style: none;
-  background: #fff;
-  border-radius: 8px;
+  border-radius: 10px;
   box-shadow: 0 10px 28px rgba(0, 0, 0, 0.22);
   opacity: 0.95;
+  transform: scale(1.02);
+}
+
+.drag-ghost .task-row {
+  border-radius: 10px;
 }
 
 body.is-dragging,
@@ -329,11 +411,13 @@ body.is-dragging * {
   -webkit-user-select: none;
 }
 
-/* 取り消し通知 */
+/* ===== 取り消し通知 ===== */
+
 .toast {
   position: fixed;
   left: 50%;
-  bottom: calc(20px + env(safe-area-inset-bottom));
+  /* 「＋」ボタンより上に出す */
+  bottom: calc(92px + env(safe-area-inset-bottom));
   transform: translateX(-50%);
   z-index: 40;
   display: flex;
@@ -369,36 +453,158 @@ body.is-dragging * {
   background: rgba(255, 255, 255, 0.1);
 }
 
-/* タッチ操作の端末ではホバー時の色を付けない(タップ後に色が残るのを防ぐ) */
-@media (hover: none) {
-  .menu-button:hover { background: transparent; }
-  .menu-button[aria-expanded="true"] { background: rgba(255, 255, 255, 0.18); }
-  .add-form button:hover { background: #2563eb; }
-  .task-form button:hover { background: #6b7280; }
-  .icon-btn:hover,
-  .icon-btn.danger:hover {
-    background: none;
-    border-color: transparent;
-    color: #6b7280;
-  }
-  .icon-btn:active { background: #f3f4f6; }
-  .icon-btn.danger:active { color: #dc2626; background: #fef2f2; }
+/* ===== メニュー(下から出る)・入力ダイアログ ===== */
+
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  justify-content: center;
+  background: rgba(17, 24, 39, 0.4);
 }
 
-/* スマホなど狭い画面 */
-@media (max-width: 600px) {
-  .app-header {
-    padding-top: calc(12px + env(safe-area-inset-top));
-    padding-bottom: 12px;
+.overlay.is-sheet {
+  align-items: flex-end;
+}
+
+.overlay.is-dialog {
+  align-items: flex-start;
+  padding-top: 15vh;
+}
+
+.sheet {
+  width: 100%;
+  max-width: 480px;
+  padding: 6px 10px calc(10px + env(safe-area-inset-bottom));
+  background: #fff;
+  border-radius: 16px 16px 0 0;
+  animation: slide-up 0.18s ease-out;
+}
+
+@keyframes slide-up {
+  from { transform: translateY(100%); }
+  to { transform: translateY(0); }
+}
+
+.sheet-title {
+  padding: 10px 12px;
+  color: #6b7280;
+  font-size: 0.85rem;
+  text-align: center;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sheet-btn {
+  display: block;
+  width: 100%;
+  min-height: 50px;
+  border: none;
+  border-top: 1px solid #f3f4f6;
+  border-radius: 0;
+  background: none;
+  color: #2563eb;
+  font-size: 1.05rem;
+}
+
+.sheet-btn:hover {
+  background: #f8fafc;
+}
+
+.sheet-btn.danger {
+  color: #dc2626;
+}
+
+.sheet-btn.cancel {
+  margin-top: 8px;
+  border: none;
+  border-radius: 10px;
+  background: #f3f4f6;
+  color: #374151;
+  font-weight: 600;
+}
+
+.dialog {
+  width: min(92vw, 400px);
+  height: max-content;
+  padding: 18px;
+  background: #fff;
+  border-radius: 14px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+}
+
+.dialog-title {
+  margin-bottom: 12px;
+  font-weight: 600;
+}
+
+.dialog input {
+  width: 100%;
+}
+
+.dialog-buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.btn-primary,
+.btn-secondary {
+  min-height: 42px;
+  padding: 8px 18px;
+  border: none;
+}
+
+.btn-primary {
+  background: #2563eb;
+  color: #fff;
+}
+
+.btn-secondary {
+  background: #f3f4f6;
+  color: #374151;
+}
+
+/* ===== タッチ操作の端末 ===== */
+
+@media (hover: none) {
+  /* PC 用のボタンは出さない(スワイプ・長押しで操作する) */
+  .task-delete,
+  .more-btn {
+    display: none;
   }
 
+  /* タップ後にホバー時の色が残るのを防ぐ */
+  .menu-button:hover { background: transparent; }
+  .menu-button[aria-expanded="true"] { background: rgba(255, 255, 255, 0.18); }
+  .add-task-btn:hover,
+  .sheet-btn:hover { background: none; }
+  .add-task-btn:active,
+  .sheet-btn:active { background: #f3f4f6; }
+  .fab:hover { background: #2563eb; }
+
+  .task-text {
+    cursor: default;
+  }
+}
+
+/* ===== スマホなど狭い画面 ===== */
+
+@media (max-width: 600px) {
   .container {
-    padding-top: 14px;
+    padding-top: 12px;
     padding-left: calc(10px + env(safe-area-inset-left));
     padding-right: calc(10px + env(safe-area-inset-right));
   }
 
-  /* 指でタップしやすい大きさにする(iOS で入力時に拡大されないよう文字は 16px 以上) */
+  .heading {
+    margin-bottom: 12px;
+  }
+
+  /* iOS で入力時に拡大されないよう、文字は 16px 以上にする */
   input[type="text"] {
     font-size: 16px;
     min-height: 44px;
@@ -406,59 +612,10 @@ body.is-dragging * {
 
   .add-form button {
     min-height: 44px;
-    padding: 8px 12px;
   }
 
-  #heading-form {
-    margin-bottom: 14px;
-  }
-
-  .heading {
-    margin-bottom: 12px;
-  }
-
-  .heading-bar {
-    gap: 2px;
-    padding: 6px 6px 6px 4px;
-  }
-
-  .toggle {
-    width: 40px;
-    height: 44px;
-  }
-
-  .heading-body {
-    padding: 4px 8px 10px;
-  }
-
-  .task {
-    gap: 6px;
-    padding: 4px 0;
-  }
-
-  .task input[type="checkbox"] {
+  .task-row input[type="checkbox"] {
     width: 22px;
     height: 22px;
-    margin: 11px;
-  }
-
-  .icon-btn {
-    min-height: 44px;
-    padding: 0 8px;
-    font-size: 0.85rem;
-  }
-
-  .drag-handle {
-    width: 30px;
-    min-height: 44px;
-    font-size: 1.25rem;
-  }
-
-  .heading-bar .drag-handle {
-    margin-right: -6px;
-  }
-
-  .task input[type="checkbox"] {
-    margin: 11px 8px 11px 2px;
   }
 }

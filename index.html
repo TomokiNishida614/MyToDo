@@ -32,16 +32,15 @@
   </header>
 
   <main class="container">
-    <form id="heading-form" class="add-form">
-      <input id="heading-input" type="text" placeholder="新しい見出しを入力" autocomplete="off" enterkeyhint="done" maxlength="100">
-      <button type="submit">見出しを追加</button>
-    </form>
-
     <div id="headings"></div>
-    <p id="empty-message" class="empty" hidden>まだ見出しがありません。上の入力欄から追加してください。</p>
+    <p id="empty-message" class="empty" hidden>まだ見出しがありません。<br>右下の「＋」から追加してください。</p>
   </main>
 
   <input id="import-file" type="file" accept=".json,application/json" hidden>
+
+  <button id="fab" class="fab" type="button" aria-label="見出しを追加" title="見出しを追加">＋</button>
+
+  <div id="overlay" class="overlay" hidden></div>
 
   <div id="toast" class="toast" role="status" hidden>
     <span id="toast-message"></span>
