@@ -19,7 +19,16 @@
 </head>
 <body>
   <header class="app-header">
-    <h1>MyToDo</h1>
+    <div class="header-inner">
+      <h1>MyToDo</h1>
+      <div class="menu">
+        <button id="menu-button" class="menu-button" type="button" aria-label="メニュー" aria-haspopup="true" aria-expanded="false">⋯</button>
+        <div id="menu" class="menu-list" hidden>
+          <button type="button" data-menu="export">バックアップを保存</button>
+          <button type="button" data-menu="import">バックアップから復元</button>
+        </div>
+      </div>
+    </div>
   </header>
 
   <main class="container">
@@ -31,6 +40,13 @@
     <div id="headings"></div>
     <p id="empty-message" class="empty" hidden>まだ見出しがありません。上の入力欄から追加してください。</p>
   </main>
+
+  <input id="import-file" type="file" accept=".json,application/json" hidden>
+
+  <div id="toast" class="toast" role="status" hidden>
+    <span id="toast-message"></span>
+    <button id="toast-undo" type="button">元に戻す</button>
+  </div>
 
   <script src="app.js"></script>
   <script>

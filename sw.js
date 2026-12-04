@@ -1,7 +1,7 @@
 // Service Worker: アプリのファイルを保存し、オフラインでも起動できるようにする。
 // 保存済みのファイルをすぐ返しつつ、裏で最新版を取得して保存し直す(次回起動時に反映)。
 
-const CACHE_NAME = 'mytodo-v2';
+const CACHE_NAME = 'mytodo-v3';
 const APP_FILES = [
   './',
   './index.html',

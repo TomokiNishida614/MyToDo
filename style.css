@@ -27,11 +27,71 @@ html {
   padding-right: calc(20px + env(safe-area-inset-right));
 }
 
+[hidden] {
+  display: none !important;
+}
+
+.header-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  max-width: 720px;
+  margin: 0 auto;
+}
+
 .app-header h1 {
   margin: 0;
   font-size: 1.3rem;
-  max-width: 720px;
-  margin-inline: auto;
+}
+
+/* メニュー */
+.menu {
+  position: relative;
+}
+
+.menu-button {
+  border: none;
+  background: transparent;
+  color: #fff;
+  font-size: 1.6rem;
+  font-weight: 700;
+  line-height: 1;
+  width: 44px;
+  height: 36px;
+  margin: -6px -10px -6px 0;
+  border-radius: 8px;
+}
+
+.menu-button:hover,
+.menu-button[aria-expanded="true"] {
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.menu-list {
+  position: absolute;
+  right: -10px;
+  top: calc(100% + 8px);
+  min-width: 210px;
+  padding: 6px 0;
+  background: #fff;
+  border-radius: 10px;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.18);
+  z-index: 30;
+}
+
+.menu-list button {
+  display: block;
+  width: 100%;
+  border: none;
+  border-radius: 0;
+  background: none;
+  color: #1f2937;
+  text-align: left;
+  padding: 12px 16px;
+}
+
+.menu-list button:hover {
+  background: #f3f4f6;
 }
 
 .container {
@@ -218,14 +278,101 @@ button {
   margin-top: 40px;
 }
 
-.no-tasks {
+.tasks:empty::before {
+  content: "タスクはまだありません";
+  display: block;
   color: #9ca3af;
   font-size: 0.9rem;
-  margin: 4px 4px 10px;
+  padding: 6px 4px;
+}
+
+/* 並び替えのつまみ */
+.drag-handle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 22px;
+  align-self: stretch;
+  color: #9ca3af;
+  font-size: 1.1rem;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.drag-handle:hover {
+  color: #4b5563;
+}
+
+.drag-placeholder {
+  opacity: 0.3;
+}
+
+.drag-ghost {
+  position: fixed;
+  z-index: 50;
+  margin: 0;
+  pointer-events: none;
+  list-style: none;
+  background: #fff;
+  border-radius: 8px;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.22);
+  opacity: 0.95;
+}
+
+body.is-dragging,
+body.is-dragging * {
+  cursor: grabbing !important;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* 取り消し通知 */
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(20px + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: max-content;
+  max-width: calc(100% - 24px);
+  padding: 6px 6px 6px 16px;
+  background: #1f2937;
+  color: #fff;
+  border-radius: 10px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
+}
+
+#toast-message {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#toast-undo {
+  flex-shrink: 0;
+  border: none;
+  background: none;
+  color: #93c5fd;
+  font-weight: 600;
+  padding: 8px 10px;
+  white-space: nowrap;
+}
+
+#toast-undo:hover {
+  background: rgba(255, 255, 255, 0.1);
 }
 
 /* タッチ操作の端末ではホバー時の色を付けない(タップ後に色が残るのを防ぐ) */
 @media (hover: none) {
+  .menu-button:hover { background: transparent; }
+  .menu-button[aria-expanded="true"] { background: rgba(255, 255, 255, 0.18); }
   .add-form button:hover { background: #2563eb; }
   .task-form button:hover { background: #6b7280; }
   .icon-btn:hover,
@@ -299,5 +446,19 @@ button {
     min-height: 44px;
     padding: 0 8px;
     font-size: 0.85rem;
+  }
+
+  .drag-handle {
+    width: 30px;
+    min-height: 44px;
+    font-size: 1.25rem;
+  }
+
+  .heading-bar .drag-handle {
+    margin-right: -6px;
+  }
+
+  .task input[type="checkbox"] {
+    margin: 11px 8px 11px 2px;
   }
 }
