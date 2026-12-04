@@ -1,0 +1,303 @@
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: "Segoe UI", "Hiragino Sans", "Yu Gothic UI", "Meiryo", sans-serif;
+  background: #f3f4f6;
+  color: #1f2937;
+  line-height: 1.5;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.app-header {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  background: #2563eb;
+  color: #fff;
+  padding: 14px 20px;
+  padding-top: calc(14px + env(safe-area-inset-top));
+  padding-left: calc(20px + env(safe-area-inset-left));
+  padding-right: calc(20px + env(safe-area-inset-right));
+}
+
+.app-header h1 {
+  margin: 0;
+  font-size: 1.3rem;
+  max-width: 720px;
+  margin-inline: auto;
+}
+
+.container {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 20px 16px 60px;
+  padding-left: calc(16px + env(safe-area-inset-left));
+  padding-right: calc(16px + env(safe-area-inset-right));
+  padding-bottom: calc(60px + env(safe-area-inset-bottom));
+}
+
+/* 入力フォーム */
+.add-form {
+  display: flex;
+  gap: 8px;
+}
+
+.add-form input {
+  flex: 1;
+  min-width: 0;
+}
+
+input[type="text"] {
+  padding: 8px 10px;
+  font-size: 1rem;
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+  background: #fff;
+}
+
+input[type="text"]:focus {
+  outline: 2px solid #93c5fd;
+  border-color: #2563eb;
+}
+
+button {
+  font: inherit;
+  cursor: pointer;
+  border-radius: 6px;
+}
+
+.add-form button {
+  padding: 8px 14px;
+  border: none;
+  background: #2563eb;
+  color: #fff;
+  white-space: nowrap;
+}
+
+.add-form button:hover {
+  background: #1d4ed8;
+}
+
+#heading-form {
+  margin-bottom: 20px;
+}
+
+/* 見出しカード */
+.heading {
+  background: #fff;
+  border-radius: 10px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+  margin-bottom: 16px;
+  overflow: hidden;
+}
+
+.heading-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 12px;
+  background: #eef2ff;
+  border-bottom: 1px solid #e0e7ff;
+}
+
+.heading.collapsed .heading-bar {
+  border-bottom: none;
+}
+
+.toggle {
+  border: none;
+  background: none;
+  width: 28px;
+  height: 28px;
+  font-size: 0.9rem;
+  color: #4b5563;
+  transition: transform 0.15s;
+}
+
+.heading.collapsed .toggle {
+  transform: rotate(-90deg);
+}
+
+.heading-title {
+  flex: 1;
+  font-weight: 600;
+  font-size: 1.05rem;
+  word-break: break-word;
+}
+
+.count {
+  font-size: 0.8rem;
+  color: #6b7280;
+  white-space: nowrap;
+}
+
+.heading-body {
+  padding: 8px 12px 12px;
+}
+
+.heading.collapsed .heading-body {
+  display: none;
+}
+
+/* タスク */
+.tasks {
+  list-style: none;
+  margin: 0 0 8px;
+  padding: 0;
+}
+
+.task {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 4px;
+  border-bottom: 1px solid #f3f4f6;
+}
+
+.task input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+
+.task-text {
+  flex: 1;
+  word-break: break-word;
+}
+
+.task.done .task-text {
+  color: #9ca3af;
+  text-decoration: line-through;
+}
+
+.edit-input {
+  flex: 1;
+  min-width: 0;
+}
+
+/* アイコンボタン(編集・削除) */
+.icon-btn {
+  border: 1px solid transparent;
+  background: none;
+  color: #6b7280;
+  padding: 2px 8px;
+  font-size: 0.85rem;
+  white-space: nowrap;
+}
+
+.icon-btn:hover {
+  background: #f3f4f6;
+  border-color: #e5e7eb;
+}
+
+.icon-btn.danger:hover {
+  color: #dc2626;
+  background: #fef2f2;
+  border-color: #fecaca;
+}
+
+.task-form button {
+  background: #6b7280;
+}
+
+.task-form button:hover {
+  background: #4b5563;
+}
+
+.empty {
+  text-align: center;
+  color: #6b7280;
+  margin-top: 40px;
+}
+
+.no-tasks {
+  color: #9ca3af;
+  font-size: 0.9rem;
+  margin: 4px 4px 10px;
+}
+
+/* タッチ操作の端末ではホバー時の色を付けない(タップ後に色が残るのを防ぐ) */
+@media (hover: none) {
+  .add-form button:hover { background: #2563eb; }
+  .task-form button:hover { background: #6b7280; }
+  .icon-btn:hover,
+  .icon-btn.danger:hover {
+    background: none;
+    border-color: transparent;
+    color: #6b7280;
+  }
+  .icon-btn:active { background: #f3f4f6; }
+  .icon-btn.danger:active { color: #dc2626; background: #fef2f2; }
+}
+
+/* スマホなど狭い画面 */
+@media (max-width: 600px) {
+  .app-header {
+    padding-top: calc(12px + env(safe-area-inset-top));
+    padding-bottom: 12px;
+  }
+
+  .container {
+    padding-top: 14px;
+    padding-left: calc(10px + env(safe-area-inset-left));
+    padding-right: calc(10px + env(safe-area-inset-right));
+  }
+
+  /* 指でタップしやすい大きさにする(iOS で入力時に拡大されないよう文字は 16px 以上) */
+  input[type="text"] {
+    font-size: 16px;
+    min-height: 44px;
+  }
+
+  .add-form button {
+    min-height: 44px;
+    padding: 8px 12px;
+  }
+
+  #heading-form {
+    margin-bottom: 14px;
+  }
+
+  .heading {
+    margin-bottom: 12px;
+  }
+
+  .heading-bar {
+    gap: 2px;
+    padding: 6px 6px 6px 4px;
+  }
+
+  .toggle {
+    width: 40px;
+    height: 44px;
+  }
+
+  .heading-body {
+    padding: 4px 8px 10px;
+  }
+
+  .task {
+    gap: 6px;
+    padding: 4px 0;
+  }
+
+  .task input[type="checkbox"] {
+    width: 22px;
+    height: 22px;
+    margin: 11px;
+  }
+
+  .icon-btn {
+    min-height: 44px;
+    padding: 0 8px;
+    font-size: 0.85rem;
+  }
+}
